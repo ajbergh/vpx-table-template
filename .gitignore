@@ -1,0 +1,14 @@
+/build/
+*.vpx
+*.nv
+*.nvram
+*.rom
+*.ini
+*.cfg
+*.zip
+.env
+.env.*
+.vscode/
+.idea/
+__pycache__/
+.venv/

@@ -2,7 +2,7 @@
 
 Start one repository per table. This scaffold deliberately leaves `src/table` absent so the first extraction can create it. The [example repository](https://github.com/ajbergh/vpx-example-table) demonstrates the same workflow with generated source.
 
-[Local roadmap](ROADMAP.md) · [Contribution guide](CONTRIBUTING.md) · [Shared plan](https://github.com/ajbergh/vpx-mcp/blob/main/docs/GITHUB_PIPELINE.md) · [VPX MCP](https://github.com/ajbergh/vpx-mcp)
+[Local roadmap](ROADMAP.md) · [Contribution guide](CONTRIBUTING.md) · [Shared plan](https://github.com/ajbergh/vpx-mcp/blob/f0164a9054da50a1fd993ff2a5dd9dfb438d8f65/docs/GITHUB_PIPELINE.md) · [VPX MCP](https://github.com/ajbergh/vpx-mcp)
 
 ## First build on Windows
 

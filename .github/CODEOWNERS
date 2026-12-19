@@ -1,0 +1,3 @@
+# Replace with authorized accounts before requiring owner review.
+# /src/table/ @your-team
+# /.github/ @your-maintainers

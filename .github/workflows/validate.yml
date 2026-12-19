@@ -1,0 +1,41 @@
+name: VPX source checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate manifest and inventory
+        run: python scripts/pipeline.py validate
+      - name: Install verified VPXTool and test a clean build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'vpxtool.zip'
+          Invoke-WebRequest 'https://github.com/francisdb/vpxtool/releases/download/v0.40.6/vpxtool-windows-x86_64-v0.40.6.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '558a7ac4148199efe7fa5bed7b0eb25e616dc6b7b7d4a578c61b6873b89395e9') { throw 'Unexpected VPXTool digest' }
+          $bin = Join-Path $env:RUNNER_TEMP 'tools'
+          Expand-Archive $zip $bin
+          $tool = Join-Path $bin 'vpxtool.exe'
+          if (!(Test-Path src/table)) {
+            if ($env:GITHUB_REPOSITORY -ne 'ajbergh/vpx-table-template') { throw 'Populate src/table before submitting a table' }
+            $base = Join-Path $env:RUNNER_TEMP 'generated.vpx'
+            & $tool new $base
+            if ($LASTEXITCODE) { throw 'Fixture generation failed' }
+            python scripts/pipeline.py extract --vpxtool $tool --table $base
+            if ($LASTEXITCODE) { throw 'First extraction failed' }
+            'Starter smoke only. Tested a generated blank fixture.' >> $env:GITHUB_STEP_SUMMARY
+          }
+          python scripts/pipeline.py build --vpxtool $tool
+          if ($LASTEXITCODE) { throw 'Assembly or structural verification failed' }
+          python scripts/pipeline.py check
+          if ($LASTEXITCODE) { throw 'Build receipt did not match' }
+          'Verified structure and source fingerprints. Gameplay remains untested.' >> $env:GITHUB_STEP_SUMMARY
