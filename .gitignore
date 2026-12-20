@@ -1,4 +1,5 @@
 /build/
+/reports/
 *.vpx
 *.nv
 *.nvram

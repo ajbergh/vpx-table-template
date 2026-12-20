@@ -1,3 +1,4 @@
-# Replace with authorized accounts before requiring owner review.
-# /src/table/ @your-team
-# /.github/ @your-maintainers
+/src/table/ @ajbergh
+/scripts/ @ajbergh
+/.github/ @ajbergh
+/vpx-project.toml @ajbergh
