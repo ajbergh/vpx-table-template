@@ -1,27 +1,36 @@
 # VPX table template
 
-Start one repository per table. This scaffold deliberately leaves `src/table` absent so the first extraction can create it. The [example repository](https://github.com/ajbergh/vpx-example-table) demonstrates the same workflow with generated source.
+Start one repository per table. This scaffold deliberately leaves the source directory absent so a first extraction can create it without replacing existing work. The [example repository](https://github.com/ajbergh/vpx-example-table) is a separate generated project.
 
-[Local roadmap](ROADMAP.md) · [Contribution guide](CONTRIBUTING.md) · [Shared plan](https://github.com/ajbergh/vpx-mcp/blob/f0164a9054da50a1fd993ff2a5dd9dfb438d8f65/docs/GITHUB_PIPELINE.md) · [VPX MCP](https://github.com/ajbergh/vpx-mcp)
+[Contribution guide](CONTRIBUTING.md) · [Distribution policy](DISTRIBUTION.md) · [Local roadmap](ROADMAP.md) · [VPX MCP](https://github.com/ajbergh/vpx-mcp)
 
-## First build on Windows
+## Windows setup
 
-Use Python 3.11+ and [VPXTool 0.40.6](https://github.com/francisdb/vpxtool/releases/tag/v0.40.6). Run from the checkout root. Adjust the absolute tool path for your machine.
+Install Git, Python 3.11 or newer, and Rust/Cargo 1.100.1 for your user. The setup command checks these prerequisites, clones the pinned MCP workflow and engine into `%LOCALAPPDATA%\VPXTableTools`, builds the trusted engine, and installs the pinned VPXTool there. It does not change global settings or use a binary supplied by the table project.
 
-Copy this scaffold into a new repository, update the project name, version and output filename in `vpx-project.toml`, and confirm redistribution rights before committing extracted content. Use an authorized local input outside the checkout. Alternatively use `vpx_project_extract` with a configured projects root and explicit project write permission.
+Run once from the checkout root:
 
 ```powershell
-$tool = 'D:\VPinballX-10.9.0\vpxtool.exe'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+```
+
+The local wrappers invoke the same pinned P1 source, compatibility rules, Rust toolchain, and VPXTool as CI. `validate` is safe before extraction. `smoke` is only for the empty template and creates a generated blank table; it is not evidence for a real project or gameplay.
+
+## Extract, build, and check
+
+Keep authorized source inputs outside the checkout. Check rights before extraction or committing any source. The extraction command refuses to overwrite an existing destination:
+
+```powershell
 python scripts/pipeline.py validate
-python scripts/pipeline.py extract --vpxtool $tool --table 'D:\Tables\MyTable.vpx'
-python scripts/pipeline.py build --vpxtool $tool
+python scripts/pipeline.py extract --table 'D:\Tables\AuthorizedTable.vpx'
+python scripts/pipeline.py build
 python scripts/pipeline.py check
 ```
 
-The build writes a new candidate and `build/provenance.json`. Move the previous build directory outside the checkout before rebuilding. The check compares local fingerprints. For review, always build from a clean checkout. No table script is executed.
+Move an existing `build` directory outside the checkout before rebuilding. `check` uses the pinned MCP engine to compare the current manifest, source, revision, toolchain, output and receipt; changed inputs or output fail as stale. Historical Python and MCP schema-v1 receipts are recognized as legacy evidence and rejected, not upgraded or treated as a successful check. Rebuild with the current pinned engine.
 
-## Reading a pull request
+The real-project `table-review` workflow rebuilds exact pull-request base and head revisions with one trusted P1 binary and emits sanitized reports. It does not run table scripts or hooks. A generated starter smoke is a separate job and must never replace a real project's required `table-review` check.
 
-A metadata-only result means there is no source to build. A source build must assemble and verify the candidate. Review changes against the exact base, inspect unexplained differences and record manual tests separately. A successful structural check alone cannot establish gameplay or permission to distribute.
+For a manual `workflow_dispatch` in a real table repository, supply both `base-sha` and `head-sha`; the head must equal the selected run revision. Dispatch has no merge-ref revision, and the workflow rejects missing or substituted SHAs.
 
-Keep private builds, ROMs, personal settings and unauthorized assets out of Git. Decide on licensing, asset credits, LFS patterns and maintainer ownership before accepting community content. Never assume a table author's permission covers third-party assets.
+Git LFS pointer files are detected as missing payloads. Install Git LFS and hydrate authorized files with `git lfs pull` before validation; do not commit a pointer in place of a required asset. See [contribution guidance](CONTRIBUTING.md) and the [distribution policy](DISTRIBUTION.md) before adding media or enabling distribution.

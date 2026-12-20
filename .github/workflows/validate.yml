@@ -1,41 +1,76 @@
-name: VPX source checks
-on: [push, pull_request, workflow_dispatch]
+name: VPX table validation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base-sha:
+        description: Required base commit for a manual table review.
+        required: false
+        type: string
+      head-sha:
+        description: Required commit for a manual table review; must match this run.
+        required: false
+        type: string
+      merge-ref-sha:
+        description: Optional assertion for a pull-request merge revision.
+        required: false
+        type: string
+
 permissions:
   contents: read
+
 jobs:
-  verify:
+  starter-smoke:
+    name: generated-bootstrap-smoke
+    if: github.repository == 'ajbergh/vpx-table-template'
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out template files without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: '3.12'
-      - name: Validate manifest and inventory
+          python-version: "3.12"
+
+      - name: Set up the trusted Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: "1.100.1"
+
+      - name: Validate the empty starter
         run: python scripts/pipeline.py validate
-      - name: Install verified VPXTool and test a clean build
+
+      - name: Build and verify a generated bootstrap fixture
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = Join-Path $env:RUNNER_TEMP 'vpxtool.zip'
-          Invoke-WebRequest 'https://github.com/francisdb/vpxtool/releases/download/v0.40.6/vpxtool-windows-x86_64-v0.40.6.zip' -OutFile $zip
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '558a7ac4148199efe7fa5bed7b0eb25e616dc6b7b7d4a578c61b6873b89395e9') { throw 'Unexpected VPXTool digest' }
-          $bin = Join-Path $env:RUNNER_TEMP 'tools'
-          Expand-Archive $zip $bin
-          $tool = Join-Path $bin 'vpxtool.exe'
-          if (!(Test-Path src/table)) {
-            if ($env:GITHUB_REPOSITORY -ne 'ajbergh/vpx-table-template') { throw 'Populate src/table before submitting a table' }
-            $base = Join-Path $env:RUNNER_TEMP 'generated.vpx'
-            & $tool new $base
-            if ($LASTEXITCODE) { throw 'Fixture generation failed' }
-            python scripts/pipeline.py extract --vpxtool $tool --table $base
-            if ($LASTEXITCODE) { throw 'First extraction failed' }
-            'Starter smoke only. Tested a generated blank fixture.' >> $env:GITHUB_STEP_SUMMARY
-          }
-          python scripts/pipeline.py build --vpxtool $tool
-          if ($LASTEXITCODE) { throw 'Assembly or structural verification failed' }
-          python scripts/pipeline.py check
-          if ($LASTEXITCODE) { throw 'Build receipt did not match' }
-          'Verified structure and source fingerprints. Gameplay remains untested.' >> $env:GITHUB_STEP_SUMMARY
+          ./scripts/setup.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Trusted-tool setup failed.' }
+          python scripts/pipeline.py smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Generated bootstrap smoke failed.' }
+          'Generated blank-table bootstrap and structural checks passed. This is not a real project build or gameplay test.' >> $env:GITHUB_STEP_SUMMARY
+
+  table-review:
+    name: table-review
+    if: github.repository != 'ajbergh/vpx-table-template'
+    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-ci.yml@0a12ab0352c8eb27b233997a117214da40af8977
+    with:
+      project-path: .
+      target: "10.9"
+      profile-id: windows-7328
+      player-build: 7328
+      platform: windows
+      review-policy: advisory
+      report-json: reports/table-review.json
+      report-markdown: reports/table-review.md
+      base-sha: ${{ inputs.base-sha || '' }}
+      head-sha: ${{ inputs.head-sha || '' }}
+      merge-ref-sha: ${{ inputs.merge-ref-sha || '' }}

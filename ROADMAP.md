@@ -1,30 +1,40 @@
 # Template adoption roadmap
 
-Use the [shared GT backlog](https://github.com/ajbergh/vpx-mcp/blob/7cb56a745f0fe8da338ddbe8dd270fdab03e4446/docs/GITHUB_PIPELINE.md) for definitions. [MCP PR #11](https://github.com/ajbergh/vpx-mcp/pull/11) records the initial decisions. Track local acceptance here with commit IDs, workflow URLs and fixture versions. A checked item means a file or local behavior exists. Hosted checks and playtests need separate evidence.
+Use the [shared GT backlog](https://github.com/ajbergh/vpx-mcp/blob/main/docs/GITHUB_PIPELINE.md) for definitions. [MCP PR #11](https://github.com/ajbergh/vpx-mcp/pull/11) records the initial decisions. Track local acceptance here with commit IDs, workflow URLs and fixture versions. A checked item means a file or local behavior exists. Hosted checks and playtests need separate evidence.
 
 ## Starter and integrity
 
 - [x] GT-01, GT-08 — Separate starter with an absent source destination. Initial validation can run before extraction.
-- [x] GT-02–03, GT-10 — Local build, structural verification, input/output receipt and stale detection. This does not change the MCP checker.
+- [x] GT-02–03, GT-10 — Local build/check wrappers delegate to the P1 `--table-review` CLI, use P2-verified engine/tool pins, reject stale evidence and name both legacy v1 producers explicitly. Local verification is tracked below.
 - [ ] GT-05–07 — Run both negative and positive suites against the pinned example. Test Windows fresh checkout behavior and record supported versions.
-- [ ] GT-09, GT-11–13 — Add prerequisite checks, GitHub Desktop walkthrough, license and LFS decision guide, maintainer policy and setup testing. Confirm GitHub template settings separately.
+- [x] GT-09, GT-11–13 — Add one prerequisite/setup command, GitHub Desktop and optional AI guidance, CODEOWNERS, missing-LFS detection, and credits/distribution/rollback policy. Fresh-copy and hosted evidence are tracked below.
 - [ ] GT-14 — Sync versioned starter changes into the [reference project](https://github.com/ajbergh/vpx-example-table) by review.
+
+### P3 adoption evidence
+
+- P2 prerequisite: PR #21 merged to `vpx-mcp/main` at `0a12ab0352c8eb27b233997a117214da40af8977`; [P2 main CI passed](https://github.com/ajbergh/vpx-mcp/actions/runs/50674271724). Its reusable workflow and trusted pin file are checked out by the local setup command.
+- The caller pins `.github/workflows/vpx-table-ci.yml` to that full P2 commit. P4 engine pins: P1 source `e0ff076e54c899fc4c819fd2a02f6cd3fdf1a3f3`; Cargo.lock SHA-256 `8826ef209252468863050a0adbe93bc53470c4c75fa6c26e4706bee4cf049628`; Rust/Cargo `1.100.1`; catalog SHA-256 `bbd74b87053a297984c95e9b4432ed5c78368d96ec14d7d6ba34cf45d1f4d303`; VPXTool `0.40.6`, source revision `9718210dfa1af799f3f9a1e633b13fa99775f32d`, Windows x64 archive SHA-256 `558a7ac4148199efe7fa5bed7b0eb25e616dc6b7b7d4a578c61b6873b89395e9`, executable SHA-256 `3ea7abe28f0e67063387ff19efe4fe6ad7fce20b0fd437ee4fdb9e3b9642e6d2`.
+- `starter-smoke` tests only a generated blank table. Consumer repositories call the immutable workflow for exact base/head builds; require `table-review` through repository protection. The workflow never runs table scripts or hooks.
+- Local Windows setup built the trusted P1 source and the pinned P2 verifier accepted the engine and VPXTool. Fresh copies exercised empty validation, generated smoke, first extraction, collision refusal, populated build/check, stale-source rejection and explicit rejection of Python-v1 and MCP-v1 receipts. Four focused Python tests and actionlint passed.
+- **Administrator work pending:** GitHub reports this repository is not designated as a template (`is_template: false`); `main` has no branch protection and no rulesets were returned. An owner must enable the template setting, establish an authorized initial project baseline in each new repository, then configure branch rules, required checks and external artifact policy. No permissions were changed.
+- Hosted P3 generated-bootstrap smoke passed on both [PR run 50676007112](https://github.com/ajbergh/vpx-table-template/actions/runs/50676007112) and [push run 50675993153](https://github.com/ajbergh/vpx-table-template/actions/runs/50675993153). The `table-review` job was skipped on this template repository by design; a populated consumer's actual two-root call remains to be verified after its initial source baseline.
 
 ## From first build to community releases
 
-1. **GT-15–19** — Replace bootstrap-only tests with required source gates when adopting. Add headless MCP checks, base comparison, unknowns and machine-readable PR summaries.
-2. **GT-20–21** — Review distribution policy before enabling artifacts. Package approved merged revisions with checksums, notes, credits and recovery instructions.
+1. **GT-15–19** — P1/P2 provide the headless MCP checks, exact base comparison, unknowns and machine-readable PR summaries. P3 adopts the immutable P2 workflow; administrators still need to enforce `table-review`.
+2. **GT-20–21** — Candidate upload remains denied by default. Review distribution policy before enabling artifacts; package approved merged revisions with checksums, notes, credits and recovery instructions.
 3. **GT-22–27** — Wrap the MCP editor import sequence in a contributor-friendly command. Reject extra changes after independent assembly.
 4. **GT-28–34** — Add external-base policy, dependency order, manual conflicts and candidate-specific playtest sign-off. Never fetch private base files in public CI.
 
-## Planned compatibility work
+## Compatibility work and remaining gaps
 
-[CI-01–24 engineering contract](https://github.com/ajbergh/vpx-mcp/blob/7cb56a745f0fe8da338ddbe8dd270fdab03e4446/docs/COMPATIBILITY.md) · [Integration matrix](https://github.com/ajbergh/vpx-mcp/blob/7cb56a745f0fe8da338ddbe8dd270fdab03e4446/docs/GITHUB_PIPELINE.md). These are pending targets. The current Python receipt verifies local build inputs and output only.
+[CI-01–24 engineering contract](https://github.com/ajbergh/vpx-mcp/blob/main/docs/COMPATIBILITY.md) · [Integration matrix](https://github.com/ajbergh/vpx-mcp/blob/main/docs/GITHUB_PIPELINE.md). P1/P2 implement the pinned static-review contracts; they do not certify runtime behavior or gameplay.
 
-- [ ] **GT-02–03 / CI-01–04** — Keep the build receipt immutable. Generate a linked deployment record for each explicitly supplied player search profile. Show embedded versus selected script hashes and relative origins. Never upload private paths or script bodies.
-- [ ] **GT-07 / CI-05–06** — Pin engine, detector rules and target matrix. Document approved optional profile configuration separately until the manifest schema supports it. Test absent, inaccessible and ambiguous external scripts.
-- [ ] **GT-15–19 / CI-07–08, CI-14** — Rebuild base and candidate in clean workspaces. Produce JSON and Markdown with new, existing, resolved and unassessed counts, evidence, issue links and playtests. Compare using the same trusted rules. Start advisory, then gate confirmed regressions and mandatory coverage gaps after fixture review.
-- [ ] **GT-20–27 / CI-09–13, CI-24** — Show shadowed edits during editor review. Re-resolve after packaging. Include only permitted companions and require explicit approval for all changes.
+- [x] **GT-02–03 / CI-01–04** — P1 emits canonical v2 build evidence and distinguishes/rejects the old Python and MCP v1 producers. Template local build/check wrappers use that engine; legacy receipts are not accepted as current verification.
+- [x] **GT-07 / CI-05–06** — P1/P2 pin the engine, detector catalog, Rust/Cargo and VPXTool. P3 adopts the immutable P2 workflow; maintainers still need to protect its required check.
+- [x] **GT-15–19 / CI-07–08, CI-14** — P1/P2 rebuild exact base and candidate revisions with one trusted engine and produce sanitized JSON/Markdown policy reports. P3's hosted caller evidence remains pending.
+- [x] **GT-20** — Candidate upload is denied by default and requires external repository authorization; this template does not enable it.
+- [ ] **GT-22–27 / CI-09–13, CI-24** — Complete editor review, shadowed-edit detection, independent replay, permitted companion packaging and typed approval.
 - [ ] **GT-28–34 / CI-22–23** — Pin the example revision in integration tests. Record actual desktop, cabinet and VR test results per deployment. Keep private CI-15–21 catalog data optional and outside Git.
 
 ## Maintenance
