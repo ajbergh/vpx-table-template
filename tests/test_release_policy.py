@@ -347,6 +347,54 @@ class ReleasePolicyTests(unittest.TestCase):
             self.assertEqual(pkg_deploy["output_sha256"], output_sha)
             self.assertEqual(pkg_deploy["commit_sha"], commit_sha)
 
+            # Stale manual_evidence sign-off (wrong commit or wrong output digest) must be refused.
+            stale_commit_meta = json.loads(json.dumps(authorized))
+            stale_commit_meta["manual_evidence"] = [{
+                "tester_role": "Secondary tester",
+                "environment": "Windows desktop",
+                "player_build": 7328,
+                "platform": "windows",
+                "reviewed_commit_sha": "b" * 40,
+                "reviewed_output_sha256": output_sha,
+                "reviewed_extracted_tree_sha256": extracted_tree_sha,
+                "result": "pass",
+                "notes": "Old commit",
+            }]
+            (repo / "release" / "table-release.json").write_text(json.dumps(stale_commit_meta), encoding="utf-8")
+            with self.assertRaisesRegex(table_release.ReleaseError, "stale sign-off"):
+                table_release.load_release_metadata(
+                    repo, "release/table-release.json", "0.1.0", "10.9", commit_sha
+                )
+
+            stale_out_meta = json.loads(json.dumps(stale_commit_meta))
+            stale_out_meta["manual_evidence"][0]["reviewed_commit_sha"] = commit_sha
+            stale_out_meta["manual_evidence"][0]["reviewed_output_sha256"] = "e" * 64
+            (repo / "release" / "table-release.json").write_text(json.dumps(stale_out_meta), encoding="utf-8")
+            loaded_stale, _, _ = table_release.load_release_metadata(
+                repo, "release/table-release.json", "0.1.0", "10.9", commit_sha
+            )
+            with self.assertRaisesRegex(table_release.ReleaseError, "stale sign-off"):
+                table_release.verify_manual_signoff_against_artifact(
+                    loaded_stale["manual_evidence"], output_sha, extracted_tree_sha, True, False
+                )
+
+            # Matching digest-bound manual_evidence sign-off passes.
+            valid_signoff_meta = json.loads(json.dumps(stale_commit_meta))
+            valid_signoff_meta["manual_evidence"][0]["reviewed_commit_sha"] = commit_sha
+            valid_signoff_meta["manual_evidence"][0]["reviewed_output_sha256"] = output_sha
+            (repo / "release" / "table-release.json").write_text(json.dumps(valid_signoff_meta), encoding="utf-8")
+            loaded_valid, _, _ = table_release.load_release_metadata(
+                repo, "release/table-release.json", "0.1.0", "10.9", commit_sha
+            )
+            table_release.verify_manual_signoff_against_artifact(
+                loaded_valid["manual_evidence"], output_sha, extracted_tree_sha, True, False
+            )
+
+            # Restore dry-run metadata for packaging test.
+            (repo / "release" / "table-release.json").write_text(
+                json.dumps(authorized, indent=2) + "\n", encoding="utf-8"
+            )
+
             # Duplicate version tag on origin must be refused.
             shutil.rmtree(repo / "build")
             subprocess.run(["git", "-C", str(repo), "tag", "v0.1.0", commit_sha], check=True)
