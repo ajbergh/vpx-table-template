@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "version": "0.1.0",
+  "credits": [
+    {
+      "name": "Replace with table author",
+      "role": "Table author",
+      "attribution": "Replace with exact asset/table attribution and permission reference"
+    }
+  ],
+  "rights": {
+    "license": "Replace with explicit license or written permission",
+    "redistribution_authorized": false,
+    "third_party_cleared": false,
+    "roms_excluded": true,
+    "authorization_reference": "Replace with maintainer rights review record before enabling dry-run/release"
+  },
+  "dependencies": [
+    {
+      "name": "Visual Pinball X 10.9",
+      "kind": "player",
+      "version_or_constraint": ">=10.9.0-7328",
+      "optional": false,
+      "note": "Explicit desktop target profile; verify separately on target hardware"
+    }
+  ],
+  "manual_evidence": [],
+  "known_limitations": [
+    "Template placeholder release manifest; replace rights, credits, dependencies, and digest-bound manual_evidence before releasing.",
+    "Static CI does not execute table scripts or certify gameplay, cabinet, or VR behavior."
+  ],
+  "allowlisted_docs": [
+    "CREDITS.md",
+    "DISTRIBUTION.md",
+    "CHANGELOG.md",
+    "PLAYTEST.md"
+  ]
+}

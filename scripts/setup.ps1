@@ -4,7 +4,8 @@ $settingsPath = Join-Path $PSScriptRoot 'trusted-pipeline.json'
 $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
 if ($settings.schema_version -ne 1 -or
     $settings.workflow_repository -ne 'ajbergh/vpx-mcp' -or
-    $settings.workflow_revision -notmatch '^[0-9a-f]{40}$') {
+    $settings.workflow_revision -notmatch '^[0-9a-f]{40}$' -or
+    $settings.release_workflow_revision -notmatch '^[0-9a-f]{40}$') {
   throw 'The trusted reusable-workflow pin is missing or malformed.'
 }
 
@@ -67,6 +68,9 @@ function Get-TrustedCheckout {
 
 Get-TrustedCheckout -Repository $settings.workflow_repository `
   -Revision $settings.workflow_revision -Destination $workflowRoot
+$releaseWorkflowRoot = Join-Path $toolsRoot "workflow-$($settings.release_workflow_revision)"
+Get-TrustedCheckout -Repository $settings.workflow_repository `
+  -Revision $settings.release_workflow_revision -Destination $releaseWorkflowRoot
 $pinsPath = Join-Path $workflowRoot 'scripts\vpx-table-ci-pins.json'
 $pins = Get-Content -LiteralPath $pinsPath -Raw | ConvertFrom-Json
 if ($pins.schema_version -ne 1) {

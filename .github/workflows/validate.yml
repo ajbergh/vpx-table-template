@@ -48,15 +48,17 @@ jobs:
       - name: Validate the empty starter
         run: python scripts/pipeline.py validate
 
-      - name: Build and verify a generated bootstrap fixture
+      - name: Build, test release policy, and verify a generated bootstrap fixture
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           ./scripts/setup.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Trusted-tool setup failed.' }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw 'Template unit and release-policy tests failed.' }
           python scripts/pipeline.py smoke
           if ($LASTEXITCODE -ne 0) { throw 'Generated bootstrap smoke failed.' }
-          'Generated blank-table bootstrap and structural checks passed. This is not a real project build or gameplay test.' >> $env:GITHUB_STEP_SUMMARY
+          'Generated blank-table bootstrap, structural checks, and release-policy dry run passed. This is not a real project build or gameplay test.' >> $env:GITHUB_STEP_SUMMARY
 
   table-review:
     name: table-review
