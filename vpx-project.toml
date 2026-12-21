@@ -1,3 +1,9 @@
+# Versioned schema-v1 project manifest for a VPX table repository.
+# Declares project metadata, the VPXTool-extracted source directory, the clean
+# build output directory and .vpx filename, descriptive toolchain target pins,
+# static validation toggles, and non-overwriting safety/backup policies.
+# Read as data by scripts/pipeline.py and the pinned vpx-mcp engine.
+
 [project]
 name = "Example Table"
 version = "0.1.0"

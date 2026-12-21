@@ -1,3 +1,10 @@
+# Opt-in release workflow caller for table repositories cloned from this template.
+# Resolves the release version from workflow_dispatch inputs or a v* tag push,
+# then delegates validation and allowlisted packaging to the immutable pinned P6
+# reusable workflow (vpx-table-release.yml). Defaults to read-only dry-run mode
+# (publish: false); live GitHub releases require explicit dispatch approval and
+# external repository variables outside PR control.
+
 name: Table release (opt-in)
 
 on:

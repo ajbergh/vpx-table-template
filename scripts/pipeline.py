@@ -1,4 +1,14 @@
-"""Thin local wrappers around the pinned VPX MCP project pipeline."""
+"""Thin local wrappers around the pinned VPX MCP project pipeline.
+
+Validates vpx-project.toml and workspace paths, detects unhydrated Git LFS
+pointers, locates and verifies the trusted P1 engine and VPXTool binaries under
+%LOCALAPPDATA%/VPXTableTools, and exposes five subcommands:
+- validate: check manifest and extracted source inventory (safe before extract)
+- extract: extract an authorized VPX file into src/table without overwriting
+- build: assemble src/table with vpx-mcp --table-review build (no-clobber)
+- check: verify canonical v2 provenance and reject legacy v1/stale receipts
+- smoke: run an empty-starter blank-table bootstrap verification
+"""
 import argparse
 import hashlib
 import json

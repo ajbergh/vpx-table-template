@@ -1,4 +1,13 @@
-"""Tests for opt-in table release policy, dry-run packaging, and failure gates."""
+"""Tests for opt-in table release policy, dry-run packaging, and failure gates.
+
+Validates that .github/workflows/release.yml pins the reviewed P6 reusable
+workflow SHA with publish disabled by default, verifies the starter release
+manifest (release/table-release.json) fails closed until authorized, and—when
+trusted tools are installed via scripts/setup.ps1—runs an end-to-end generated
+1072 dry-run release build/package/extract verification plus negative checks for
+missing authorization, private dependencies (.rom), mismatched approvals,
+stale digest-bound manual sign-offs, and duplicate version tags.
+"""
 
 import hashlib
 import importlib.util

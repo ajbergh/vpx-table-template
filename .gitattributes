@@ -1,3 +1,8 @@
+# Git attribute rules for VPX table projects created from this template.
+# Forces LF line endings for documentation, Python scripts, workflows, TOML,
+# and PowerShell helpers while disabling text conversion on extracted VPX
+# source trees under src/table/ so byte hashes stay deterministic across OSes.
+
 * -text
 *.md text eol=lf
 *.py text eol=lf

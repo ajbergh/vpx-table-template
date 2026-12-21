@@ -1,3 +1,8 @@
+# Git ignore rules for VPX table repositories.
+# Keeps generated VPX build outputs, CI/local review reports, binary VPX files,
+# ROMs, NVRAM, personal emulator configs, archives, secrets, IDE metadata,
+# and Python caches out of version control.
+
 /build/
 /reports/
 *.vpx
