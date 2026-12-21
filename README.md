@@ -34,3 +34,7 @@ The real-project `table-review` workflow rebuilds exact pull-request base and he
 For a manual `workflow_dispatch` in a real table repository, supply both `base-sha` and `head-sha`; the head must equal the selected run revision. Dispatch has no merge-ref revision, and the workflow rejects missing or substituted SHAs.
 
 Git LFS pointer files are detected as missing payloads. Install Git LFS and hydrate authorized files with `git lfs pull` before validation; do not commit a pointer in place of a required asset. See [contribution guidance](CONTRIBUTING.md) and the [distribution policy](DISTRIBUTION.md) before adding media or enabling distribution.
+
+## Opt-in table releases
+
+The repository includes an opt-in caller workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) pinned to `ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@46f58f8008ff0e11357298bd49fc5c140fe26cfe`. It defaults to read-only dry-run packaging (`publish: false`), checks merged `main` ancestry and unused tags, requires complete `rights`, `credits`, `dependencies`, `known_limitations`, and digest-bound `manual_evidence` in [`release/table-release.json`](release/table-release.json), and packages only allowlisted files plus `SHA256SUMS.txt`. Publication (`publish: true`) is disabled by default and requires external maintainer authorization (`VPX_TABLE_RELEASE_POLICY=allow` and exact `VPX_TABLE_RELEASE_APPROVAL`) alongside repository branch/tag/environment protections documented in [DISTRIBUTION.md](DISTRIBUTION.md).

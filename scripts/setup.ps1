@@ -1,10 +1,25 @@
+<#
+.SYNOPSIS
+Windows prerequisite check and trusted toolchain setup for VPX table projects.
+
+.DESCRIPTION
+Reads pinned P2 and P6 workflow commit SHAs from scripts/trusted-pipeline.json,
+verifies Git, Python 3.11+, Cargo, and Rustc are installed for the current user,
+clones the exact pinned ajbergh/vpx-mcp workflow and P1 engine checkouts into
+%LOCALAPPDATA%\VPXTableTools, verifies Cargo.lock and catalog digests, builds
+the locked release vpx-mcp.exe binary, installs and verifies the pinned VPXTool
+0.40.6 executable, and never alters global system settings or trusts table-repo
+binaries.
+#>
+
 $ErrorActionPreference = 'Stop'
 
 $settingsPath = Join-Path $PSScriptRoot 'trusted-pipeline.json'
 $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
 if ($settings.schema_version -ne 1 -or
     $settings.workflow_repository -ne 'ajbergh/vpx-mcp' -or
-    $settings.workflow_revision -notmatch '^[0-9a-f]{40}$') {
+    $settings.workflow_revision -notmatch '^[0-9a-f]{40}$' -or
+    $settings.release_workflow_revision -notmatch '^[0-9a-f]{40}$') {
   throw 'The trusted reusable-workflow pin is missing or malformed.'
 }
 
@@ -67,6 +82,9 @@ function Get-TrustedCheckout {
 
 Get-TrustedCheckout -Repository $settings.workflow_repository `
   -Revision $settings.workflow_revision -Destination $workflowRoot
+$releaseWorkflowRoot = Join-Path $toolsRoot "workflow-$($settings.release_workflow_revision)"
+Get-TrustedCheckout -Repository $settings.workflow_repository `
+  -Revision $settings.release_workflow_revision -Destination $releaseWorkflowRoot
 $pinsPath = Join-Path $workflowRoot 'scripts\vpx-table-ci-pins.json'
 $pins = Get-Content -LiteralPath $pinsPath -Raw | ConvertFrom-Json
 if ($pins.schema_version -ne 1) {

@@ -2,5 +2,6 @@
   "schema_version": 1,
   "workflow_repository": "ajbergh/vpx-mcp",
   "workflow_revision": "0a12ab0352c8eb27b233997a117214da40af8977",
-  "target": "10.9"
+  "target": "10.9",
+  "release_workflow_revision": "46f58f8008ff0e11357298bd49fc5c140fe26cfe"
 }

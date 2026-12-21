@@ -1,4 +1,14 @@
+# GitHub CODEOWNERS rules for maintainer review enforcement.
+# Requires code-owner approval before merging changes to extracted table source,
+# local pipeline wrappers, GitHub workflows/policies, release manifests/templates,
+# project configuration, credits, distribution, playtest sign-off, or changelog.
+
 /src/table/ @ajbergh
 /scripts/ @ajbergh
 /.github/ @ajbergh
+/release/ @ajbergh
 /vpx-project.toml @ajbergh
+/CREDITS.md @ajbergh
+/DISTRIBUTION.md @ajbergh
+/PLAYTEST.md @ajbergh
+/CHANGELOG.md @ajbergh

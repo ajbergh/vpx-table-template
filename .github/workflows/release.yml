@@ -1,0 +1,87 @@
+# Opt-in release workflow caller for table repositories cloned from this template.
+# Resolves the release version from workflow_dispatch inputs or a v* tag push,
+# then delegates validation and allowlisted packaging to the immutable pinned P6
+# reusable workflow (vpx-table-release.yml). Defaults to read-only dry-run mode
+# (publish: false); live GitHub releases require explicit dispatch approval and
+# external repository variables outside PR control.
+
+name: Table release (opt-in)
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      release-version:
+        description: Semantic version to validate or release (tag is v<release-version>).
+        required: true
+        type: string
+      approved-revision:
+        description: Optional 40-character commit SHA assertion on main.
+        required: false
+        default: ""
+        type: string
+      publish:
+        description: Dry-run default (false). Publication requires true plus external VPX_TABLE_RELEASE_POLICY=allow and exact VPX_TABLE_RELEASE_APPROVAL.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-version:
+    if: github.repository != 'ajbergh/vpx-table-template'
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      release_version: ${{ steps.version.outputs.release_version }}
+    steps:
+      - name: Resolve release version from dispatch input or tag name
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs['release-version'] || '' }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          event = os.environ["EVENT_NAME"]
+          if event == "workflow_dispatch":
+              version = os.environ["INPUT_VERSION"].strip()
+          elif event == "push":
+              ref_name = os.environ["REF_NAME"]
+              if not ref_name.startswith("v"):
+                  raise SystemExit("Release tag must start with 'v'")
+              version = ref_name[1:]
+          else:
+              raise SystemExit(f"Unsupported release event: {event}")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?", version):
+              raise SystemExit(f"Invalid release version: {version}")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as fh:
+              fh.write(f"release_version={version}\n")
+          PY
+
+  table-release:
+    name: table-release
+    needs: resolve-version
+    if: github.repository != 'ajbergh/vpx-table-template'
+    permissions:
+      contents: write
+    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@46f58f8008ff0e11357298bd49fc5c140fe26cfe
+    with:
+      project-path: .
+      release-version: ${{ needs.resolve-version.outputs.release_version }}
+      target: "10.9"
+      profile-id: windows-7328
+      player-build: 7328
+      platform: windows
+      release-manifest: release/table-release.json
+      default-branch: main
+      approved-revision: ${{ inputs['approved-revision'] || '' }}
+      publish: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}

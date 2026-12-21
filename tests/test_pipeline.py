@@ -1,3 +1,12 @@
+"""Unit tests for the template pipeline wrapper and validation workflow.
+
+Verifies detection of unhydrated Git LFS pointer files, producer-specific
+error reporting for legacy Python and MCP schema-v1 receipts, stale-build
+failure summaries from vpx-mcp --table-review reports, and alignment between
+.github/workflows/validate.yml and the pinned workflow SHA/target in
+scripts/trusted-pipeline.json.
+"""
+
 import json
 from pathlib import Path
 import tempfile
