@@ -10,7 +10,7 @@ Do not commit or distribute ROMs, private settings, credentials, personal data, 
 
 The reusable validation workflow uploads sanitized review reports. Candidate upload is denied by default and requires explicit authorization through repository policy outside pull-request-controlled files. A permitted candidate is a short-lived review artifact, not a public release or proof of gameplay. Verify its checksums and rights, and record independent manual test results against the exact candidate digest in [PLAYTEST.md](PLAYTEST.md).
 
-Publishing requires an opt-in run of [the release workflow](.github/workflows/release.yml) (pinned to `ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@46f58f8008ff0e11357298bd49fc5c140fe26cfe`). Distribution is disabled by default (`publish: false`, dry-run validation only). Publishing (`publish: true`) requires:
+Publishing requires an opt-in run of [the release workflow](.github/workflows/release.yml) (pinned to `ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@d964c7e9680fbbde46d28e7ae149760256609f4d`). Distribution is disabled by default (`publish: false`, dry-run validation only). Publishing (`publish: true`) requires:
 
 1. A merged commit on `main` (never a fork or `pull_request` event) and an unused version tag `v<version>`.
 2. Complete rights, credits, dependencies, known limitations, and passing digest-bound `manual_evidence` in `release/table-release.json` (plus [CREDITS.md](CREDITS.md), [CHANGELOG.md](CHANGELOG.md), [PLAYTEST.md](PLAYTEST.md), and [the release notes template](release/RELEASE_NOTES_TEMPLATE.md)).
@@ -25,6 +25,8 @@ Configure the following in GitHub repository settings (outside YAML):
 - **Repository variables & environment access**: restrict repository administrator/maintainer access to `VPX_TABLE_CANDIDATE_ARTIFACT_POLICY`, `VPX_TABLE_RELEASE_POLICY`, and `VPX_TABLE_RELEASE_APPROVAL`; optionally require manual reviewer approval via a protected GitHub Environment for release publication runs. A fork or PR-controlled file cannot grant publication access.
 
 ## Rollback
+
+For a tool-bundle rollback, review a change restoring both workflow callers and both pins in `scripts/trusted-pipeline.json` to the previous bundle revision `8113841a0e6c0f6c9b51ba7bb05d703a0e901f46`. Re-run generated and applicable project checks before adopting it; do not bypass candidate or release authorization.
 
 For each approved release, retain the previous known-good package, its source revision and checksums (`SHA256SUMS.txt`), and the release notes (`RELEASE_NOTES.md` / `release-manifest.json`) needed to identify it. If a release is withdrawn or regresses:
 
