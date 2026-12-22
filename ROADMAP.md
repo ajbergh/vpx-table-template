@@ -12,7 +12,7 @@ Use the [shared GT backlog](https://github.com/ajbergh/vpx-mcp/blob/main/docs/GI
 
 ### P3 adoption evidence
 
-- **RC-07–09 bundle promotion (pending merge):** PR [#3](https://github.com/ajbergh/vpx-table-template/pull/3) consumes merged MCP bundle workflow `6927183` and keeps publication denied by default. Hosted generated-bootstrap smoke passed. Rollback remains the previous P6/P1/P2 workflow identities.
+- **RC-07–09 bundle promotion (pending merge):** PR [#3](https://github.com/ajbergh/vpx-table-template/pull/3) consumes merged MCP bundle workflow `8113841` and keeps publication denied by default. Hosted generated-bootstrap smoke passed. Rollback remains the previous P6/P1/P2 workflow identities.
 
 - P2 prerequisite: PR #21 merged to `vpx-mcp/main` at `0a12ab0352c8eb27b233997a117214da40af8977`; [P2 main CI passed](https://github.com/ajbergh/vpx-mcp/actions/runs/50674271724). Its reusable workflow and trusted pin file are checked out by the local setup command.
 - The caller pins `.github/workflows/vpx-table-ci.yml` to that full P2 commit. P4 engine pins: P1 source `e0ff076e54c899fc4c819fd2a02f6cd3fdf1a3f3`; Cargo.lock SHA-256 `8826ef209252468863050a0adbe93bc53470c4c75fa6c26e4706bee4cf049628`; Rust/Cargo `1.100.1`; catalog SHA-256 `bbd74b87053a297984c95e9b4432ed5c78368d96ec14d7d6ba34cf45d1f4d303`; VPXTool `0.40.6`, source revision `9718210dfa1af799f3f9a1e633b13fa99775f32d`, Windows x64 archive SHA-256 `558a7ac4148199efe7fa5bed7b0eb25e616dc6b7b7d4a578c61b6873b89395e9`, executable SHA-256 `3ea7abe28f0e67063387ff19efe4fe6ad7fce20b0fd437ee4fdb9e3b9642e6d2`.
