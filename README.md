@@ -6,7 +6,7 @@ Start one repository per table. This scaffold deliberately leaves the source dir
 
 ## Windows setup
 
-Install Git, Python 3.11 or newer, and Rust/Cargo 1.100.1 for your user. The setup command checks these prerequisites, clones the pinned MCP workflow and engine into `%LOCALAPPDATA%\VPXTableTools`, builds the trusted engine, and installs the pinned VPXTool there. It does not change global settings or use a binary supplied by the table project.
+Install Git, Python 3.11 or newer, and Rust/Cargo 1.100.1 for your user. The setup command checks these prerequisites, clones the pinned MCP workflow and engine into `%LOCALAPPDATA%\VPXTableTools`, builds and verifies the trusted engine with VPXTool embedded. It does not change global settings or use a binary supplied by the table project.
 
 Run once from the checkout root:
 
@@ -14,7 +14,7 @@ Run once from the checkout root:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
-The local wrappers invoke the same pinned P1 source, compatibility rules, Rust toolchain, and VPXTool as CI. `validate` is safe before extraction. `smoke` is only for the empty template and creates a generated blank table; it is not evidence for a real project or gameplay.
+The local wrappers invoke the same pinned P1 source, compatibility rules, Rust toolchain, and embedded VPXTool as CI. `validate` is safe before extraction. `smoke` is only for the empty template and creates a generated blank table; it is not evidence for a real project or gameplay.
 
 ## Extract, build, and check
 
@@ -37,4 +37,4 @@ Git LFS pointer files are detected as missing payloads. Install Git LFS and hydr
 
 ## Opt-in table releases
 
-The repository includes an opt-in caller workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) pinned to `ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@d964c7e9680fbbde46d28e7ae149760256609f4d`. It defaults to read-only dry-run packaging (`publish: false`), checks merged `main` ancestry and unused tags, requires complete `rights`, `credits`, `dependencies`, `known_limitations`, and digest-bound `manual_evidence` in [`release/table-release.json`](release/table-release.json), and packages only allowlisted files plus `SHA256SUMS.txt`. Publication (`publish: true`) is disabled by default and requires external maintainer authorization (`VPX_TABLE_RELEASE_POLICY=allow` and exact `VPX_TABLE_RELEASE_APPROVAL`) alongside repository branch/tag/environment protections documented in [DISTRIBUTION.md](DISTRIBUTION.md).
+The repository includes an opt-in caller workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) pinned to the release revision in [vpx-table-template's pipeline pin](scripts/trusted-pipeline.json). It defaults to read-only dry-run packaging (`publish: false`), checks merged `main` ancestry and unused tags, requires complete `rights`, `credits`, `dependencies`, `known_limitations`, and digest-bound `manual_evidence` in [`release/table-release.json`](release/table-release.json), and packages only allowlisted files plus `SHA256SUMS.txt`. Publication (`publish: true`) is disabled by default and requires external maintainer authorization (`VPX_TABLE_RELEASE_POLICY=allow` and exact `VPX_TABLE_RELEASE_APPROVAL`) alongside repository branch/tag/environment protections documented in [DISTRIBUTION.md](DISTRIBUTION.md).

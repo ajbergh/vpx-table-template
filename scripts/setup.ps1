@@ -7,9 +7,8 @@ Reads pinned P2 and P6 workflow commit SHAs from scripts/trusted-pipeline.json,
 verifies Git, Python 3.11+, Cargo, and Rustc are installed for the current user,
 clones the exact pinned ajbergh/vpx-mcp workflow and P1 engine checkouts into
 %LOCALAPPDATA%\VPXTableTools, verifies Cargo.lock and catalog digests, builds
-the locked release vpx-mcp.exe binary, installs and verifies the pinned VPXTool
-0.40.6 executable, and never alters global system settings or trusts table-repo
-binaries.
+and verifies the locked release vpx-mcp.exe binary with embedded VPXTool.
+Setup uses the pinned engine source and leaves global system settings alone.
 #>
 
 $ErrorActionPreference = 'Stop'
@@ -112,23 +111,12 @@ finally {
   Pop-Location
 }
 
-$env:RUNNER_TEMP = $toolsRoot
-$env:GITHUB_ENV = Join-Path $toolsRoot 'local-vpxtool-env.txt'
-$installer = Join-Path $engineRoot 'scripts\install-vpxtool.ps1'
-& $installer
-if ($LASTEXITCODE -ne 0) {
-  throw "The pinned VPXTool installer failed with exit code $LASTEXITCODE."
-}
-$vpxtoolPath = Join-Path $toolsRoot "vpxtool-v$($pins.vpxtool.version)\vpxtool.exe"
-$env:VPXTOOL_PATH = $vpxtoolPath
 $env:ENGINE_BINARY = Join-Path $engineRoot 'target\release\vpx-mcp.exe'
 Invoke-Checked -FilePath 'python' -Arguments @($helper, 'verify-tools')
 
-Remove-Item -LiteralPath $env:GITHUB_OUTPUT, $env:GITHUB_ENV,
-  (Join-Path $toolsRoot "vpxtool-windows-x86_64-v$($pins.vpxtool.version).zip") `
-  -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $env:GITHUB_OUTPUT -Force -ErrorAction SilentlyContinue
 
-Write-Output 'Trusted P1 engine and VPXTool are ready. Run:'
+Write-Output 'Trusted P1 engine with embedded VPXTool is ready. Run:'
 Write-Output '  python scripts/pipeline.py validate'
 Write-Output '  python scripts/pipeline.py build'
 Write-Output '  python scripts/pipeline.py check'
