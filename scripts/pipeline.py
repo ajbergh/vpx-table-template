@@ -1,7 +1,7 @@
 """Thin local wrappers around the pinned VPX MCP project pipeline.
 
 Validates vpx-project.toml and workspace paths, detects unhydrated Git LFS
-pointers, locates and verifies the trusted P1 engine and VPXTool binaries under
+pointers, locates and verifies the trusted P1 engine with embedded VPXTool under
 %LOCALAPPDATA%/VPXTableTools, and exposes five subcommands:
 - validate: check manifest and extracted source inventory (safe before extract)
 - extract: extract an authorized VPX file into src/table without overwriting
@@ -143,13 +143,12 @@ def trusted_paths():
     engine_root = tools_root / f"engine-{engine_revision}"
     require_git_checkout(engine_root, engine_revision)
     binary = engine_root / "target" / "release" / "vpx-mcp.exe"
-    vpxtool = tools_root / f"vpxtool-v{pins['vpxtool']['version']}" / "vpxtool.exe"
     helper = workflow_root / "scripts" / "vpx_table_ci.py"
-    for path in (engine_root, binary, vpxtool, helper):
+    for path in (engine_root, binary, helper):
         regular_path(path)
-    require(engine_root.is_dir() and binary.is_file() and vpxtool.is_file() and helper.is_file(),
+    require(engine_root.is_dir() and binary.is_file() and helper.is_file(),
             "Trusted tools are incomplete; rerun scripts/setup.ps1")
-    return workflow_root, engine_root, binary, vpxtool, helper
+    return workflow_root, engine_root, binary, helper
 
 
 def require_git_checkout(path, revision):
@@ -174,13 +173,12 @@ def require_git_checkout(path, revision):
 
 
 def verify_trusted_tools(paths):
-    workflow_root, engine_root, binary, vpxtool, helper = paths
+    workflow_root, engine_root, binary, helper = paths
     environment = os.environ.copy()
     environment.update(
         TRUSTED_WORKFLOW_ROOT=str(workflow_root),
         ENGINE_CHECKOUT=str(engine_root),
         ENGINE_BINARY=str(binary),
-        VPXTOOL_PATH=str(vpxtool),
     )
     with tempfile.TemporaryDirectory(prefix="vpx-table-verify-") as directory:
         environment["GITHUB_OUTPUT"] = str(Path(directory) / "outputs.txt")
@@ -199,9 +197,9 @@ def verify_trusted_tools(paths):
         raise ValueError(f"Trusted-tool verification failed: {message}")
 
 
-def run_tool(tool, *args):
+def run_vpxtool(binary, *args):
     result = subprocess.run(
-        [str(tool), *(str(arg) for arg in args)],
+        [str(binary), "--internal-vpxtool", *(str(arg) for arg in args)],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -257,7 +255,7 @@ def report_failure_summary(report_path):
 
 
 def run_review(action, data, paths):
-    _, _, binary, vpxtool, _ = paths
+    _, _, binary, _ = paths
     with tempfile.TemporaryDirectory(prefix="vpx-table-report-") as directory:
         json_path = Path(directory) / "report.json"
         markdown_path = Path(directory) / "report.md"
@@ -265,7 +263,6 @@ def run_review(action, data, paths):
             [
                 str(binary), "--table-review", action,
                 "--project", str(ROOT),
-                "--vpxtool", str(vpxtool),
                 "--target", data["toolchain"]["vpx_target"],
                 "--json", str(json_path),
                 "--markdown", str(markdown_path),
@@ -295,15 +292,14 @@ def run_review(action, data, paths):
     return 0
 
 
-def extract_table(table, source):
+def extract_table(binary, table, source):
     require(table is not None and table.is_file(), "Supply an existing --table VPX file")
     regular_path(table)
     require(not os.path.lexists(source), "Refusing to overwrite an existing source destination")
     source.parent.mkdir(parents=True, exist_ok=True)
-    _, _, _, vpxtool, _ = trusted_paths()
     with tempfile.TemporaryDirectory(dir=source.parent) as stage:
         pending = Path(stage) / "table"
-        run_tool(vpxtool, "extract", "-o", pending, table.resolve())
+        run_vpxtool(binary, "extract", "-o", pending, table.resolve())
         inventory(pending)
         require(not os.path.lexists(source), "Source appeared during extraction")
         pending.rename(source)
@@ -325,7 +321,8 @@ def run_action(action, table=None):
         require(not populated, "Refusing to overwrite an existing source destination")
         paths = trusted_paths()
         verify_trusted_tools(paths)
-        extract_table(table, source)
+        _, _, binary, _ = paths
+        extract_table(binary, table, source)
         return 0
 
     if action == "smoke":
@@ -333,11 +330,11 @@ def run_action(action, table=None):
         require(not os.path.lexists(build), "Generated bootstrap smoke requires an absent build destination")
         paths = trusted_paths()
         verify_trusted_tools(paths)
-        _, _, _, vpxtool, _ = paths
+        _, _, binary, _ = paths
         with tempfile.TemporaryDirectory(prefix="vpx-table-fixture-") as directory:
             generated = Path(directory) / "generated.vpx"
-            run_tool(vpxtool, "new", generated)
-            extract_table(generated, source)
+            run_vpxtool(binary, "new", generated)
+            extract_table(binary, generated, source)
         data, source, build, _ = inspect_project()
         inventory(source)
         require(not os.path.lexists(build), "Generated smoke found an unexpected build destination")

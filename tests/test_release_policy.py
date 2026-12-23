@@ -42,8 +42,7 @@ def load_trusted_release_module():
         return None
     pins = json.loads(pins_file.read_bytes())
     engine_bin = tools_root / f"engine-{pins['engine']['revision']}" / "target" / "release" / "vpx-mcp.exe"
-    vpxtool = tools_root / f"vpxtool-v{pins['vpxtool']['version']}" / "vpxtool.exe"
-    if not (engine_bin.is_file() and vpxtool.is_file()):
+    if not engine_bin.is_file():
         return None
     scripts_dir = str(release_wf / "scripts")
     if scripts_dir not in sys.path:
@@ -57,7 +56,7 @@ def load_trusted_release_module():
     rel_mod = importlib.util.module_from_spec(spec_rel)
     sys.modules["vpx_table_release"] = rel_mod
     spec_rel.loader.exec_module(rel_mod)
-    return rel_mod, ci_mod, pins, engine_bin, vpxtool
+    return rel_mod, ci_mod, pins, engine_bin
 
 
 class ReleasePolicyTests(unittest.TestCase):
@@ -87,7 +86,7 @@ class ReleasePolicyTests(unittest.TestCase):
         loaded = load_trusted_release_module()
         if loaded is None:
             self.skipTest("Run scripts/setup.ps1 first to install trusted P1/P6 workflow tools")
-        table_release, table_ci, pins, engine_bin, vpxtool = loaded
+        table_release, table_ci, pins, engine_bin = loaded
         engine_sha = table_ci.file_digest(engine_bin)
 
         with tempfile.TemporaryDirectory(prefix="vpx-template-release-dryrun-") as temp:
@@ -111,9 +110,9 @@ class ReleasePolicyTests(unittest.TestCase):
             # Generate blank 1072 table cleanly via VPXTool.
             (repo / "src").mkdir()
             blank = tmp / "blank.vpx"
-            subprocess.run([str(vpxtool), "new", str(blank)], check=True, capture_output=True, timeout=120)
+            subprocess.run([str(engine_bin), "--internal-vpxtool", "new", str(blank)], check=True, capture_output=True, timeout=120)
             subprocess.run(
-                [str(vpxtool), "extract", "-o", str(repo / "src" / "table"), str(blank)],
+                [str(engine_bin), "--internal-vpxtool", "extract", "-o", str(repo / "src" / "table"), str(blank)],
                 check=True, capture_output=True, timeout=120,
             )
             (repo / "src" / "table" / "version.txt").write_bytes(b"1072")
@@ -163,7 +162,6 @@ class ReleasePolicyTests(unittest.TestCase):
                 [
                     str(engine_bin), "--table-review", "build",
                     "--project", str(repo),
-                    "--vpxtool", str(vpxtool),
                     "--target", "10.9",
                     "--json", str(build_json),
                     "--markdown", str(build_md),
@@ -179,7 +177,7 @@ class ReleasePolicyTests(unittest.TestCase):
 
             extracted_dir = tmp / "extracted-candidate"
             subprocess.run(
-                [str(vpxtool), "extract", "-o", str(extracted_dir), str(candidate_vpx)],
+                [str(engine_bin), "--internal-vpxtool", "extract", "-o", str(extracted_dir), str(candidate_vpx)],
                 check=True, capture_output=True, timeout=120,
             )
             extracted_tree_sha = table_release.hash_extracted_tree(extracted_dir)
@@ -271,7 +269,7 @@ class ReleasePolicyTests(unittest.TestCase):
                     "engine_sha256": engine_sha,
                     "vpxtool_version": pins["vpxtool"]["version"],
                     "vpxtool_revision": pins["vpxtool"]["revision"],
-                    "vpxtool_sha256": pins["vpxtool"]["windows_x64_executable_sha256"],
+                    "vpxtool_sha256": engine_sha,
                     "rust_toolchain": pins["engine"]["rust_toolchain"],
                 },
                 "rules": {"catalog_sha256": pins["catalog_sha256"], "ruleset": prof["scripts"]["ruleset"]},
@@ -315,7 +313,7 @@ class ReleasePolicyTests(unittest.TestCase):
                 deployment_record,
                 manifest,
                 docs,
-                vpxtool,
+                engine_bin,
             )
             self.assertTrue(archive.is_file() and checksum.is_file())
 

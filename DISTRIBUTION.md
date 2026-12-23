@@ -10,7 +10,7 @@ Do not commit or distribute ROMs, private settings, credentials, personal data, 
 
 The reusable validation workflow uploads sanitized review reports. Candidate upload is denied by default and requires explicit authorization through repository policy outside pull-request-controlled files. A permitted candidate is a short-lived review artifact, not a public release or proof of gameplay. Verify its checksums and rights, and record independent manual test results against the exact candidate digest in [PLAYTEST.md](PLAYTEST.md).
 
-Publishing requires an opt-in run of [the release workflow](.github/workflows/release.yml) (pinned to `ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@d964c7e9680fbbde46d28e7ae149760256609f4d`). Distribution is disabled by default (`publish: false`, dry-run validation only). Publishing (`publish: true`) requires:
+Publishing requires an opt-in run of [the release workflow](.github/workflows/release.yml) (pinned to the release revision in [vpx-table-template's pipeline pin](scripts/trusted-pipeline.json)). Distribution is disabled by default (`publish: false`, dry-run validation only). Publishing (`publish: true`) requires:
 
 1. A merged commit on `main` (never a fork or `pull_request` event) and an unused version tag `v<version>`.
 2. Complete rights, credits, dependencies, known limitations, and passing digest-bound `manual_evidence` in `release/table-release.json` (plus [CREDITS.md](CREDITS.md), [CHANGELOG.md](CHANGELOG.md), [PLAYTEST.md](PLAYTEST.md), and [the release notes template](release/RELEASE_NOTES_TEMPLATE.md)).
