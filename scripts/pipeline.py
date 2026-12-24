@@ -2,7 +2,7 @@
 
 Validates vpx-project.toml and workspace paths, detects unhydrated Git LFS
 pointers, locates and verifies the trusted P1 engine with embedded VPXTool under
-%LOCALAPPDATA%/VPXTableTools, and exposes five subcommands:
+%LOCALAPPDATA%/VPXTableTools, and exposes project/build plus editor-import subcommands:
 - validate: check manifest and extracted source inventory (safe before extract)
 - extract: extract an authorized VPX file into src/table without overwriting
 - build: assemble src/table with vpx-mcp --table-review build (no-clobber)
@@ -215,6 +215,25 @@ def run_vpxtool(binary, *args):
         raise subprocess.CalledProcessError(result.returncode, result.args)
 
 
+def run_editor_import(binary, subcommand, args, env=None):
+    command = [str(binary), "--editor-import", subcommand, *[str(arg) for arg in args]]
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=600,
+        stdin=subprocess.DEVNULL,
+        env=env,
+    )
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    return result.returncode
+
+
 def legacy_receipt_issue(report_path):
     if not report_path.is_file():
         return None
@@ -306,7 +325,146 @@ def extract_table(binary, table, source):
     print(f"Extracted into {source.relative_to(ROOT)}. Review rights and changes before committing.")
 
 
+def outside_project_path(path, project_root, label):
+    resolved = path.resolve()
+    root = project_root.resolve()
+    require(resolved != root and not resolved.is_relative_to(root),
+            f"{label} must be outside the project root")
+    return resolved
+
+
+def editor_profile_args(args):
+    values = []
+    if args.profile_id:
+        values += [
+            "--profile-id", args.profile_id,
+            "--player-build", str(args.player_build),
+            "--platform", args.platform,
+        ]
+    if args.app_root:
+        values += ["--app-root", str(args.app_root)]
+    if args.prefs_root:
+        values += ["--prefs-root", str(args.prefs_root)]
+    return values
+
+
+def run_editor_action(action, args):
+    action_aliases = {
+        "prepare-working-copy": "prepare-editor",
+        "plan-import": "plan-editor",
+        "export-changeset": "export-editor",
+        "apply-import": "apply-editor",
+        "verify-import": "verify-editor",
+        "status-import": "status-editor",
+        "discard-import": "discard-editor",
+    }
+    action = action_aliases.get(action, action)
+    paths = trusted_paths()
+    verify_trusted_tools(paths)
+    _, _, binary, _ = paths
+    project_root = args.project.resolve()
+    regular_path(project_root)
+    require(project_root.is_dir(), "Project must be an existing directory")
+    profile = editor_profile_args(args)
+
+    if action == "prepare-editor":
+        working_copy = outside_project_path(args.working_copy, project_root, "Working copy")
+        regular_path(args.json)
+        return run_editor_import(binary, "create-working-copy", [
+            "--project", project_root,
+            "--target", args.target,
+            "--working-copy", working_copy,
+            "--json", args.json.resolve(),
+            *profile,
+        ])
+
+    if action == "plan-editor":
+        require(args.scope, "At least one --scope is required")
+        values = [
+            "--project", project_root,
+            "--working-copy", args.working_copy.resolve(),
+            "--edited", args.edited.resolve(),
+            "--json", args.json.resolve(),
+            *profile,
+        ]
+        for scope in args.scope:
+            values += ["--scope", scope]
+        return run_editor_import(binary, "plan-import", values)
+
+    if action == "export-editor":
+        require(args.scope, "At least one --scope is required")
+        values = [
+            "--project", project_root,
+            "--working-copy", args.working_copy.resolve(),
+            "--edited", args.edited.resolve(),
+            "--description", args.description,
+            "--out", args.out.resolve(),
+            *profile,
+        ]
+        if args.json:
+            values += ["--json", args.json.resolve()]
+        for scope in args.scope:
+            values += ["--scope", scope]
+        for selected in args.select:
+            values += ["--select", selected]
+        for excluded in args.exclude:
+            values += ["--exclude", excluded]
+        if args.acknowledge_unresolved_native:
+            values += ["--acknowledge-unresolved-native"]
+        return run_editor_import(binary, "export-changeset", values)
+
+    if action == "apply-editor":
+        require(os.environ.get("VPX_ENABLE_WRITES") == "1",
+                "Set VPX_ENABLE_WRITES=1 only after explicit review; apply is denied otherwise")
+        output = args.output_vpx.resolve()
+        require(not os.path.lexists(output), "Output VPX already exists")
+        values = [
+            "--project", project_root,
+            "--working-copy", args.working_copy.resolve(),
+            "--changeset", args.changeset.resolve(),
+            "--expected-import-id", args.expected_import_id,
+            "--confirm-apply",
+            "--ttl-seconds", str(args.ttl_seconds),
+            "--output-vpx", output,
+            "--state-dir", args.state_dir.resolve(),
+            "--json", args.json.resolve(),
+            *profile,
+        ]
+        if args.candidate_source:
+            values += ["--candidate-source", args.candidate_source.resolve()]
+        return run_editor_import(binary, "apply", values, env=os.environ.copy())
+
+    if action == "verify-editor":
+        values = [
+            "--project", project_root,
+            "--working-copy", args.working_copy.resolve(),
+            "--changeset", args.changeset.resolve(),
+            "--candidate-vpx", args.candidate_vpx.resolve(),
+            "--json", args.json.resolve(),
+            *profile,
+        ]
+        if args.candidate_source:
+            values += ["--candidate-source", args.candidate_source.resolve()]
+        return run_editor_import(binary, "verify", values)
+
+    if action in ("status-editor", "discard-editor"):
+        subcommand = "status" if action == "status-editor" else "discard"
+        values = [
+            "--state-dir", args.state_dir.resolve(),
+            "--transaction-id", args.transaction_id,
+            "--json", args.json.resolve(),
+        ]
+        env = os.environ.copy()
+        if subcommand == "discard" and os.environ.get("VPX_ENABLE_WRITES") != "1":
+            raise ValueError("Set VPX_ENABLE_WRITES=1 only after explicit discard approval")
+        return run_editor_import(binary, subcommand, values, env=env)
+
+    raise ValueError(f"Unsupported editor action: {action}")
+
+
 def run_action(action, table=None):
+    if action == "review":
+        action = "check"
     data, source, build, _ = inspect_project()
     populated = os.path.lexists(source)
 
@@ -358,10 +516,145 @@ def run_action(action, table=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["validate", "extract", "build", "check", "smoke"])
-    parser.add_argument("--table", type=Path)
+    subparsers = parser.add_subparsers(dest="action", required=True)
+
+    for name in ("validate", "extract", "build", "check", "review", "smoke"):
+        sub = subparsers.add_parser(name)
+        if name == "extract":
+            sub.add_argument("--table", type=Path, required=True)
+
+    prepare = subparsers.add_parser("prepare-editor")
+    prepare.add_argument("--project", type=Path, default=ROOT)
+    prepare.add_argument("--target", default="10.9")
+    prepare.add_argument("--working-copy", type=Path, required=True)
+    prepare.add_argument("--json", type=Path, required=True)
+
+    plan = subparsers.add_parser("plan-editor")
+    plan.add_argument("--project", type=Path, default=ROOT)
+    plan.add_argument("--working-copy", type=Path, required=True)
+    plan.add_argument("--edited", type=Path, required=True)
+    plan.add_argument("--scope", action="append", required=True)
+    plan.add_argument("--json", type=Path, required=True)
+
+    export = subparsers.add_parser("export-editor")
+    export.add_argument("--project", type=Path, default=ROOT)
+    export.add_argument("--working-copy", type=Path, required=True)
+    export.add_argument("--edited", type=Path, required=True)
+    export.add_argument("--scope", action="append", required=True)
+    export.add_argument("--select", action="append", default=[])
+    export.add_argument("--exclude", action="append", default=[])
+    export.add_argument("--acknowledge-unresolved-native", action="store_true")
+    export.add_argument("--description", required=True)
+    export.add_argument("--out", type=Path, required=True)
+    export.add_argument("--json", type=Path)
+
+    apply = subparsers.add_parser("apply-editor")
+    apply.add_argument("--project", type=Path, default=ROOT)
+    apply.add_argument("--working-copy", type=Path, required=True)
+    apply.add_argument("--changeset", type=Path, required=True)
+    apply.add_argument("--expected-import-id", required=True)
+    apply.add_argument("--output-vpx", type=Path, required=True)
+    apply.add_argument("--candidate-source", type=Path)
+    apply.add_argument("--state-dir", type=Path, required=True)
+    apply.add_argument("--ttl-seconds", type=int, default=600)
+    apply.add_argument("--json", type=Path, required=True)
+
+    verify = subparsers.add_parser("verify-editor")
+    verify.add_argument("--project", type=Path, default=ROOT)
+    verify.add_argument("--working-copy", type=Path, required=True)
+    verify.add_argument("--changeset", type=Path, required=True)
+    verify.add_argument("--candidate-vpx", type=Path, required=True)
+    verify.add_argument("--candidate-source", type=Path)
+    verify.add_argument("--json", type=Path, required=True)
+
+    for sub in (prepare, plan, export, apply, verify):
+        sub.add_argument("--profile-id")
+        sub.add_argument("--player-build", type=int, default=7328)
+        sub.add_argument("--platform", choices=["windows", "linux", "macos"], default="windows")
+        sub.add_argument("--app-root", type=Path)
+        sub.add_argument("--prefs-root", type=Path)
+
+    status = subparsers.add_parser("status-editor")
+    status.add_argument("--state-dir", type=Path, required=True)
+    status.add_argument("--transaction-id", required=True)
+    status.add_argument("--json", type=Path, required=True)
+
+    discard = subparsers.add_parser("discard-editor")
+    discard.add_argument("--state-dir", type=Path, required=True)
+    discard.add_argument("--transaction-id", required=True)
+    discard.add_argument("--json", type=Path, required=True)
+
+    prepare_alias = subparsers.add_parser("prepare-working-copy")
+    prepare_alias.add_argument("--project", type=Path, default=ROOT)
+    prepare_alias.add_argument("--target", default="10.9")
+    prepare_alias.add_argument("--working-copy", type=Path, required=True)
+    prepare_alias.add_argument("--json", type=Path, required=True)
+
+    plan_alias = subparsers.add_parser("plan-import")
+    plan_alias.add_argument("--project", type=Path, default=ROOT)
+    plan_alias.add_argument("--working-copy", type=Path, required=True)
+    plan_alias.add_argument("--edited", type=Path, required=True)
+    plan_alias.add_argument("--scope", action="append", required=True)
+    plan_alias.add_argument("--json", type=Path, required=True)
+
+    export_alias = subparsers.add_parser("export-changeset")
+    export_alias.add_argument("--project", type=Path, default=ROOT)
+    export_alias.add_argument("--working-copy", type=Path, required=True)
+    export_alias.add_argument("--edited", type=Path, required=True)
+    export_alias.add_argument("--scope", action="append", required=True)
+    export_alias.add_argument("--select", action="append", default=[])
+    export_alias.add_argument("--exclude", action="append", default=[])
+    export_alias.add_argument("--acknowledge-unresolved-native", action="store_true")
+    export_alias.add_argument("--description", required=True)
+    export_alias.add_argument("--out", type=Path, required=True)
+    export_alias.add_argument("--json", type=Path)
+
+    apply_alias = subparsers.add_parser("apply-import")
+    apply_alias.add_argument("--project", type=Path, default=ROOT)
+    apply_alias.add_argument("--working-copy", type=Path, required=True)
+    apply_alias.add_argument("--changeset", type=Path, required=True)
+    apply_alias.add_argument("--expected-import-id", required=True)
+    apply_alias.add_argument("--output-vpx", type=Path, required=True)
+    apply_alias.add_argument("--candidate-source", type=Path)
+    apply_alias.add_argument("--state-dir", type=Path, required=True)
+    apply_alias.add_argument("--ttl-seconds", type=int, default=600)
+    apply_alias.add_argument("--json", type=Path, required=True)
+
+    verify_alias = subparsers.add_parser("verify-import")
+    verify_alias.add_argument("--project", type=Path, default=ROOT)
+    verify_alias.add_argument("--working-copy", type=Path, required=True)
+    verify_alias.add_argument("--changeset", type=Path, required=True)
+    verify_alias.add_argument("--candidate-vpx", type=Path, required=True)
+    verify_alias.add_argument("--candidate-source", type=Path)
+    verify_alias.add_argument("--json", type=Path, required=True)
+
+    for sub in (prepare_alias, plan_alias, export_alias, apply_alias, verify_alias):
+        sub.add_argument("--profile-id")
+        sub.add_argument("--player-build", type=int, default=7328)
+        sub.add_argument("--platform", choices=["windows", "linux", "macos"], default="windows")
+        sub.add_argument("--app-root", type=Path)
+        sub.add_argument("--prefs-root", type=Path)
+
+    status_alias = subparsers.add_parser("status-import")
+    status_alias.add_argument("--state-dir", type=Path, required=True)
+    status_alias.add_argument("--transaction-id", required=True)
+    status_alias.add_argument("--json", type=Path, required=True)
+
+    discard_alias = subparsers.add_parser("discard-import")
+    discard_alias.add_argument("--state-dir", type=Path, required=True)
+    discard_alias.add_argument("--transaction-id", required=True)
+    discard_alias.add_argument("--json", type=Path, required=True)
+
     args = parser.parse_args()
-    return run_action(args.action, args.table)
+    if args.action in (
+        "prepare-editor", "plan-editor", "export-editor",
+        "apply-editor", "verify-editor", "status-editor", "discard-editor",
+        "prepare-working-copy", "plan-import", "export-changeset",
+        "apply-import", "verify-import", "status-import", "discard-import",
+    ):
+        return run_editor_action(args.action, args)
+    table = getattr(args, "table", None)
+    return run_action(args.action, table)
 
 
 if __name__ == "__main__":
