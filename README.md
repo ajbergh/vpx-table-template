@@ -29,6 +29,55 @@ python scripts/pipeline.py check
 
 Move an existing `build` directory outside the checkout before rebuilding. `check` uses the pinned MCP engine to compare the current manifest, source, revision, toolchain, output and receipt; changed inputs or output fail as stale. Historical Python and MCP schema-v1 receipts are recognized as legacy evidence and rejected, not upgraded or treated as a successful check. Rebuild with the current pinned engine.
 
+## Reviewed Windows editor save
+
+The editor workflow is a thin wrapper around the pinned engine's embedded
+`--editor-import` services. Setup does not install a separate VPXTool. Keep the
+working copy outside the checkout and never commit private working VPX files.
+
+```powershell
+python scripts/pipeline.py prepare-editor `
+  --project $PWD `
+  --working-copy "$env:TEMP\vpx-editor-$([guid]::NewGuid())" `
+  --target 10.9 --profile-id windows-7328 --player-build 7328 --platform windows `
+  --json "$env:TEMP\working-copy.json"
+```
+
+Open the reported `editor-copy.vpx` separately in VPX Editor, save a copy, close
+the editor, then preview the save:
+
+```powershell
+python scripts/pipeline.py plan-editor `
+  --project $PWD --working-copy <working-copy-dir> `
+  --edited <saved-editor-copy.vpx> --scope subsystem:lighting `
+  --profile-id windows-7328 --player-build 7328 --platform windows `
+  --json <plan-report.json>
+python scripts/pipeline.py export-editor `
+  --project $PWD --working-copy <working-copy-dir> `
+  --edited <saved-editor-copy.vpx> --scope subsystem:lighting `
+  --description "Reviewed lighting import" `
+  --out <changeset.json> --json <selection-report.json>
+```
+
+Applying a change set requires explicit `VPX_ENABLE_WRITES=1` in the operator
+shell and `--confirm-apply` is enforced by the native service. The wrapper
+publishes only to a fresh no-clobber output:
+
+```powershell
+$env:VPX_ENABLE_WRITES='1'
+python scripts/pipeline.py apply-editor `
+  --project $PWD --working-copy <working-copy-dir> `
+  --changeset <changeset.json> --expected-import-id <import-id> `
+  --output-vpx <fresh-candidate.vpx> --candidate-source <fresh-source-dir> `
+  --state-dir <transaction-dir> --json <apply-report.json>
+Remove-Item Env:\VPX_ENABLE_WRITES
+python scripts/pipeline.py verify-editor `
+  --project $PWD --working-copy <working-copy-dir> `
+  --changeset <changeset.json> --candidate-vpx <fresh-candidate.vpx> `
+  --candidate-source <fresh-source-dir> --json <verify-report.json>
+python scripts/pipeline.py review
+```
+
 The real-project `table-review` workflow rebuilds exact pull-request base and head revisions with one trusted P1 binary and emits sanitized reports. It does not run table scripts or hooks. A generated starter smoke is a separate job and must never replace a real project's required `table-review` check.
 
 For a manual `workflow_dispatch` in a real table repository, supply both `base-sha` and `head-sha`; the head must equal the selected run revision. Dispatch has no merge-ref revision, and the workflow rejects missing or substituted SHAs.
