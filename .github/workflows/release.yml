@@ -73,7 +73,7 @@ jobs:
     if: github.repository != 'ajbergh/vpx-table-template'
     permissions:
       contents: write
-    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@9c23e99667617dcf2b5380e3597ad903a2c14d81
+    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-release.yml@ed521f7bd8162b51f358064acda4ba3549545d82
     with:
       project-path: .
       release-version: ${{ needs.resolve-version.outputs.release_version }}
