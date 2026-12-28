@@ -70,7 +70,7 @@ jobs:
   table-review:
     name: table-review
     if: github.repository != 'ajbergh/vpx-table-template'
-    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-ci.yml@ddba48a059b09336c5a588f29fffa92f0684d6bc
+    uses: ajbergh/vpx-mcp/.github/workflows/vpx-table-ci.yml@76dcc716c06951ccfb3a8f4257b516408d451134
     with:
       project-path: .
       target: "10.9"
