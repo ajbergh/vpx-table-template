@@ -26,7 +26,7 @@ Configure the following in GitHub repository settings (outside YAML):
 
 ## Rollback
 
-For a tool-bundle rollback, review a change restoring both workflow callers and both pins in `scripts/trusted-pipeline.json` to the previous bundle revision `8113841a0e6c0f6c9b51ba7bb05d703a0e901f46`. Re-run generated and applicable project checks before adopting it; do not bypass candidate or release authorization.
+For a tool-bundle rollback, review a change restoring both workflow callers and both pins in `scripts/trusted-pipeline.json` to the previous bundle revision `ddba48a059b09336c5a588f29fffa92f0684d6bc` (bundle v6). Re-run generated and applicable project checks before adopting it; do not bypass candidate or release authorization.
 
 For each approved release, retain the previous known-good package, its source revision and checksums (`SHA256SUMS.txt`), and the release notes (`RELEASE_NOTES.md` / `release-manifest.json`) needed to identify it. If a release is withdrawn or regresses:
 
